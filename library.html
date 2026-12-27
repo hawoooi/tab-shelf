@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Tab Shelf Library</title>
+<link rel="stylesheet" href="styles.css">
+<body class="library">
+  <header>
+    <h1>Tab Shelf</h1>
+    <input id="search" type="search" placeholder="Search saved">
+    <button id="export">Export</button>
+    <button id="import">Import</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </header>
+  <p id="status" role="status"></p>
+  <main id="groups"></main>
+  <script type="module" src="library.js"></script>

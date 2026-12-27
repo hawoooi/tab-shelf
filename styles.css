@@ -1,0 +1,20 @@
+:root { color-scheme: light dark; --line: color-mix(in srgb, CanvasText 18%, Canvas); }
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 12px; }
+body.popup { width: 360px; }
+header { display: flex; gap: 8px; align-items: center; }
+h1 { font-size: 18px; margin: 0 auto 0 0; }
+h2 { font-size: 15px; }
+input[type=search] { flex: 1; max-width: 320px; padding: 6px; }
+button { cursor: pointer; }
+ul { list-style: none; margin: 8px 0 0; padding: 0; }
+li { display: flex; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.open { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: inherit; }
+.open strong, .open small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+article { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-left: 4px solid #5865f2; border-radius: 6px; overflow-wrap: anywhere; }
+article p { margin: 0; }
+article > button:last-child { align-self: flex-start; }
+.link { background: none; border: 0; padding: 0; text-align: left; color: LinkText; font: inherit; font-weight: 600; }
+.media { position: relative; aspect-ratio: 16 / 9; }
+.media img, .media iframe { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 4px; }
+.play { position: absolute; inset: 0; margin: auto; width: 56px; height: 40px; border: 0; border-radius: 8px; background: #000c; color: #fff; }
