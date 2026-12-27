@@ -33,3 +33,13 @@ test('ignores stale YouTube meta', () => {
     title: 'Video B', site: 'YouTube', description: '', image: 'https://i.ytimg.com/vi/BBBBBBBBBBB/hqdefault.jpg',
   });
 });
+
+test('ignores stale YouTube meta on Shorts', () => {
+  const doc = fakeDoc('https://www.youtube.com/shorts/BBBBBBBBBBB', 'Short B - YouTube', {
+    [og('title')]: 'Short A', [og('url')]: 'https://www.youtube.com/shorts/AAAAAAAAAAA', [og('description')]: 'about A',
+  });
+  const meta = extractMeta(doc);
+  assert.equal(meta.title, 'Short B');
+  assert.equal(meta.description, '');
+  assert.match(meta.image, /BBBBBBBBBBB/);
+});

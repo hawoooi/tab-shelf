@@ -29,7 +29,7 @@ test('saves then closes', async () => {
   const s = setup();
   assert.equal(await toggleSave(tab(), s.deps), 'saved');
   assert.deepEqual(s.calls, ['add', 'close']);
-  assert.equal(s.added[0].url, 'https://a.com/p');
+  assert.equal(s.added[0].url, 'https://a.com/p#x');
   assert.equal(s.added[0].title, 'Meta');
 });
 
@@ -68,4 +68,13 @@ test('skips chrome pages', async () => {
   const s = setup();
   assert.equal(await toggleSave(tab({ url: 'chrome://settings' }), s.deps), 'skipped');
   assert.deepEqual(s.calls, []);
+});
+
+test('saves title and url when the page never finishes loading', { timeout: 4000 }, async () => {
+  const s = setup();
+  s.deps.chrome.scripting.executeScript = () => new Promise(() => {});
+  const keepAlive = setTimeout(() => {}, 3500);
+  assert.equal(await toggleSave(tab(), s.deps), 'saved');
+  clearTimeout(keepAlive);
+  assert.equal(s.added[0].title, 'Tab');
 });

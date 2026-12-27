@@ -6,7 +6,7 @@ test('one video is one item whatever the timestamp or playlist', () => {
   const want = 'https://www.youtube.com/watch?v=abc123XYZ_-';
   assert.equal(normalizeUrl('https://www.youtube.com/watch?v=abc123XYZ_-&t=90s&list=PL1'), want);
   assert.equal(normalizeUrl('https://youtu.be/abc123XYZ_-?t=5'), want);
-  assert.equal(normalizeUrl('https://a.com/p?x=1#top'), 'https://a.com/p?x=1');
+  assert.equal(normalizeUrl('https://a.com/p?x=1'), 'https://a.com/p?x=1');
 });
 
 test('youtubeId only matches YouTube', () => {
@@ -44,4 +44,12 @@ test('filters by title site and url', () => {
 test('groups by hostname, newest group first', () => {
   assert.deepEqual(groupBySite(items).map(([site, list]) => [site, list.map(i => i.title)]),
     [['b.com', ['Dogs']], ['a.com', ['Fish', 'Cats']]]);
+});
+
+test('pages that differ only after # stay separate items', () => {
+  assert.notEqual(normalizeUrl('https://a.com/app#/one'), normalizeUrl('https://a.com/app#/two'));
+});
+
+test('import keeps saved local files', () => {
+  assert.equal(parseImport('[{"url":"file:///c:/a.pdf","title":"a"}]').length, 1);
 });

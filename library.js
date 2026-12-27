@@ -6,17 +6,28 @@ const store = createStore(chrome.storage.local);
 const $ = sel => document.querySelector(sel);
 let closePlayer = () => {};
 
+// YouTube's player shows "Error 153" without a Referer, which extension pages do not send.
+const allowPlayer = () => chrome.declarativeNetRequest.updateSessionRules({
+  removeRuleIds: [1],
+  addRules: [{
+    id: 1,
+    action: { type: 'modifyHeaders', requestHeaders: [{ header: 'Referer', operation: 'set', value: `https://${chrome.runtime.id}/` }] },
+    condition: { requestDomains: ['www.youtube-nocookie.com'], initiatorDomains: [chrome.runtime.id], resourceTypes: ['sub_frame'] },
+  }],
+});
+
 function media(item) {
   const id = youtubeId(item.url);
   if (!item.image && !id) return null;
   const box = el('div', { className: 'media' });
   const thumbnail = () => {
-    box.replaceChildren(
+    box.replaceChildren(...[
       el('img', { src: item.image || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, alt: '', loading: 'lazy' }),
       id && el('button', { className: 'play', textContent: '▶', title: 'Play', onclick: play }),
-    );
+    ].filter(Boolean));
   };
-  const play = () => {
+  const play = async () => {
+    await allowPlayer();
     closePlayer(); // one player at a time, to keep memory low
     box.replaceChildren(el('iframe', {
       src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`,
@@ -37,13 +48,53 @@ const card = item => el('article', {},
   el('button', { textContent: 'Remove', onclick: () => store.remove(item.url) }),
 );
 
+const cards = new Map(); // url -> { key, node }
+const sections = new Map(); // site -> { node, heading, grid }
+const empty = el('p');
+
+// Order is set with CSS: moving an iframe in the page would reload it.
 async function render() {
-  const items = filterItems(await store.list(), $('#search').value);
-  $('#groups').replaceChildren(...groupBySite(items).map(([site, list]) => el('section', {},
-    el('h2', { textContent: `${site} (${list.length})` }),
-    el('div', { className: 'cards' }, ...list.map(card)),
-  )));
-  if (!items.length) $('#groups').append(el('p', { textContent: $('#search').value ? 'No matches.' : 'Nothing saved yet. Press Alt+S on a page.' }));
+  const all = await store.list();
+  const query = $('#search').value;
+  const shown = new Set(filterItems(all, query).map(i => i.url));
+  const liveCards = new Set();
+  const liveSites = new Set();
+
+  groupBySite(all).forEach(([site, list], position) => {
+    liveSites.add(site);
+    let section = sections.get(site);
+    if (!section) {
+      const heading = el('h2');
+      const grid = el('div', { className: 'cards' });
+      section = { node: el('section', {}, heading, grid), heading, grid };
+      sections.set(site, section);
+      $('#groups').append(section.node);
+    }
+    const count = list.filter(i => shown.has(i.url)).length;
+    section.heading.textContent = `${site} (${count})`;
+    section.node.hidden = count === 0;
+    section.node.style.order = position;
+
+    list.forEach((item, index) => {
+      liveCards.add(item.url);
+      const key = JSON.stringify(item);
+      let entry = cards.get(item.url);
+      if (entry?.key !== key) {
+        entry?.node.remove();
+        entry = { key, node: card(item) };
+        cards.set(item.url, entry);
+        section.grid.append(entry.node);
+      }
+      entry.node.hidden = !shown.has(item.url);
+      entry.node.style.order = index;
+    });
+  });
+
+  for (const [url, entry] of cards) if (!liveCards.has(url)) { entry.node.remove(); cards.delete(url); }
+  for (const [site, section] of sections) if (!liveSites.has(site)) { section.node.remove(); sections.delete(site); }
+  empty.textContent = query ? 'No matches.' : 'Nothing saved yet. Press Alt+S on a page.';
+  empty.hidden = shown.size > 0;
+  if (!empty.isConnected) $('#groups').append(empty);
 }
 
 $('#search').addEventListener('input', render);

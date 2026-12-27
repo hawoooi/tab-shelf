@@ -3,7 +3,8 @@
   "name": "Tab Shelf",
   "version": "0.1.0",
   "description": "Shelve tabs into a watch-later library and close them.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": ["activeTab", "scripting", "storage", "declarativeNetRequestWithHostAccess"],
+  "host_permissions": ["https://www.youtube-nocookie.com/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": { "default_popup": "popup.html", "default_title": "Tab Shelf" },
   "commands": {
