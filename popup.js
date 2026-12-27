@@ -1,6 +1,7 @@
 import { createStore } from './lib/store.js';
 import { filterItems } from './lib/items.js';
 import { el } from './lib/dom.js';
+import { showKeys } from './lib/keys.js';
 
 const store = createStore(chrome.storage.local);
 const search = document.querySelector('#search');
@@ -21,3 +22,7 @@ document.querySelector('#library').addEventListener('click',
   () => chrome.tabs.create({ url: chrome.runtime.getURL('library.html') }));
 chrome.storage.onChanged.addListener(render);
 render();
+
+const refreshKeys = () => showKeys(document.querySelector('#keys'));
+addEventListener('focus', refreshKeys); // pick up changes made on Chrome's shortcuts page
+refreshKeys();

@@ -1,6 +1,7 @@
 import { createStore } from './lib/store.js';
 import { filterItems, groupBySite, parseImport, youtubeId } from './lib/items.js';
 import { el } from './lib/dom.js';
+import { showKeys } from './lib/keys.js';
 
 const store = createStore(chrome.storage.local);
 const $ = sel => document.querySelector(sel);
@@ -119,3 +120,7 @@ $('#file').addEventListener('change', async event => {
 });
 chrome.storage.onChanged.addListener(render);
 render();
+
+const refreshKeys = () => showKeys(document.querySelector('#keys'));
+addEventListener('focus', refreshKeys); // pick up changes made on Chrome's shortcuts page
+refreshKeys();

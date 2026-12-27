@@ -20,3 +20,5 @@ article > button:last-child { align-self: flex-start; }
 .media { position: relative; aspect-ratio: 16 / 9; }
 .media img, .media iframe { width: 100%; height: 100%; object-fit: cover; border: 0; border-radius: 4px; }
 .play { position: absolute; inset: 0; margin: auto; width: 56px; height: 40px; border: 0; border-radius: 8px; background: #000c; color: #fff; }
+.keys { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 10px; font-size: 12px; }
+kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; font: 12px ui-monospace, monospace; }
