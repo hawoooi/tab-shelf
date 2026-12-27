@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Shelf",
+  "version": "0.1.0",
+  "description": "Shelve tabs into a watch-later library and close them.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Tab Shelf" },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Q" } },
+    "toggle-save": { "suggested_key": { "default": "Alt+S" }, "description": "Save or remove this page" },
+    "open-library": { "suggested_key": { "default": "Alt+L" }, "description": "Open the library" }
+  }
+}
