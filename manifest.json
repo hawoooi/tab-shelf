@@ -10,6 +10,10 @@
   "commands": {
     "_execute_action": { "suggested_key": { "default": "Alt+Q" } },
     "toggle-save": { "suggested_key": { "default": "Alt+S" }, "description": "Save or remove this page" },
-    "open-library": { "suggested_key": { "default": "Alt+L" }, "description": "Open the library" }
+    "open-library": { "suggested_key": { "default": "Alt+L" }, "description": "Open the library" },
+    "save-slot-1": { "description": "Save to section key 1" },
+    "save-slot-2": { "description": "Save to section key 2" },
+    "save-slot-3": { "description": "Save to section key 3" },
+    "save-slot-4": { "description": "Save to section key 4" }
   }
 }

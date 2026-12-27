@@ -39,3 +39,12 @@ Embedding live websites, sync, accounts, a server, or any third-party preview se
 ## To test early
 YouTube's player may refuse to play inside an extension page. If there is no clean
 fix, the play button opens the video in a tab.
+
+## Added: favorites, groups, section keys (approved)
+- A star on every link; starred links also show in a Favorites section at the top.
+- One group per link. Library switches between By website and By group.
+- Groups can be renamed or deleted; deleting keeps the links. Export/import keeps both.
+- Four section keys. Each saves the page into a chosen group or Favorites and closes it.
+  On an already saved page it moves or stars it and leaves the tab open.
+  Keys are assigned on Chrome's shortcuts page (none by default).
+- Alternative not taken: tags (several per link).

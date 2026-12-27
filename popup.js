@@ -9,7 +9,9 @@ const list = document.querySelector('#list');
 
 async function render() {
   const items = filterItems(await store.list(), search.value);
+  items.sort((a, b) => !!b.favorite - !!a.favorite); // favorites first
   list.replaceChildren(...items.map(item => el('li', {},
+    el('button', { textContent: item.favorite ? '★' : '☆', title: 'Favorite', ariaPressed: String(!!item.favorite), onclick: () => store.update(item.url, { favorite: !item.favorite }) }),
     el('button', { className: 'open', title: item.url, onclick: () => chrome.tabs.create({ url: item.url }) },
       el('strong', { textContent: item.title }), el('small', { textContent: item.site })),
     el('button', { textContent: '×', title: 'Remove', onclick: () => store.remove(item.url) }),
@@ -23,6 +25,6 @@ document.querySelector('#library').addEventListener('click',
 chrome.storage.onChanged.addListener(render);
 render();
 
-const refreshKeys = () => showKeys(document.querySelector('#keys'));
+const refreshKeys = async () => showKeys(document.querySelector('#keys'), await store.slots());
 addEventListener('focus', refreshKeys); // pick up changes made on Chrome's shortcuts page
 refreshKeys();

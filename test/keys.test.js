@@ -13,3 +13,8 @@ test('lists all three keys in order, marking unset ones', () => {
     { label: 'Open library', shortcut: 'Alt+L' },
   ]);
 });
+
+test('section keys are listed once assigned', () => {
+  const rows = keyRows([{ name: 'save-slot-1', shortcut: 'Alt+1' }, { name: 'save-slot-2', shortcut: '' }], { 1: { group: 'Music' } });
+  assert.deepEqual(rows.slice(3), [{ label: 'Save to Music', shortcut: 'Alt+1' }]);
+});
