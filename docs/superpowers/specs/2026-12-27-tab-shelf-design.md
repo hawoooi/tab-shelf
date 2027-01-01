@@ -48,3 +48,13 @@ fix, the play button opens the video in a tab.
   On an already saved page it moves or stars it and leaves the tab open.
   Keys are assigned on Chrome's shortcuts page (none by default).
 - Alternative not taken: tags (several per link).
+
+## Added: two-level grouping and collapse (approved)
+- "Group by" ticks up to two of Group, Website, Date saved, Type; first ticked is outer.
+  None ticked gives one list. Replaces the By website / By group switch.
+- Headings collapse and stay collapsed; searching opens them. Favorites stays flat on top.
+- Section keys now close the tab on already saved pages too.
+- Card accent colours rotate so neighbours differ.
+- Library is a board: tinted columns that scroll separately, with a bar of section buttons to collapse any.
+- Boards can be widened to several cards across (remembered) and shown fullscreen (button or F; Esc leaves).
+- Boards auto-size by link count; dragging the right edge fixes a width (remembered) until reset.

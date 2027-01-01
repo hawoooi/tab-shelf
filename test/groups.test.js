@@ -16,10 +16,34 @@ const view = (items, by) => sectionsFor(items, by).map(s => [s.kind, s.title, s.
 
 test('favorites come first and stay in their own section too', () => {
   const items = [item('x', { group: 'Music', favorite: true }), item('y')];
-  assert.deepEqual(view(items, 'group'), [
+  assert.deepEqual(view(items, ['group']), [
     ['favorites', 'Favorites', ['x']], ['group', 'Music', ['x']], ['ungrouped', 'Ungrouped', ['y']],
   ]);
-  assert.deepEqual(view(items, 'site')[1], ['site', 'a.com', ['x', 'y']]);
+  assert.deepEqual(view(items, ['site'])[1], ['site', 'a.com', ['x', 'y']]);
+});
+
+const tree = list => list.map(s => [s.title, s.children ? tree(s.children) : s.items.map(i => i.title)]);
+
+test('two levels nest in the order chosen', () => {
+  const items = [item('x', { group: 'Music' }), item('y'), { ...item('z', { group: 'Music' }), url: 'https://b.com/z' }];
+  assert.deepEqual(tree(sectionsFor(items, ['group', 'site'])), [
+    ['Music', [['a.com', ['x']], ['b.com', ['z']]]], ['Ungrouped', [['a.com', ['y']]]],
+  ]);
+});
+
+test('no field gives one list, newest first', () => {
+  assert.deepEqual(tree(sectionsFor([item('old'), item('new', { savedAt: 5 })], [])), [['All saved', ['new', 'old']]]);
+});
+
+test('date and type buckets', () => {
+  const now = new Date(2027, 0, 20, 12).getTime();
+  const at = (n, days) => item(n, { savedAt: new Date(2027, 0, 20 - days, 9).getTime() });
+  const items = [at('a', 0), at('b', 1), at('c', 6), at('d', 20), at('e', 40)];
+  assert.deepEqual(tree(sectionsFor(items, ['date'], now)), [
+    ['Today', ['a']], ['Yesterday', ['b']], ['Last 7 days', ['c']], ['Last 30 days', ['d']], ['Older', ['e']],
+  ]);
+  const video = { ...item('v'), url: 'https://youtu.be/dQw4w9WgXcQ' };
+  assert.deepEqual(tree(sectionsFor([item('p'), video], ['type'])), [['Videos', ['v']], ['Pages', ['p']]]);
 });
 
 test('group names include ones only a key points to', () => {
@@ -70,13 +94,13 @@ test('section key saves into the group and closes', async () => {
   assert.deepEqual(d.closed, [7]);
 });
 
-test('section key on a saved page moves it and keeps the tab', async () => {
+test('section key on a saved page moves it and closes', async () => {
   const d = deps();
   await d.store.add(item('x', { group: 'Old' }));
   assert.equal(await saveToSlot(tab, { favorite: true }, d), 'moved');
   const [saved] = await d.store.list();
   assert.deepEqual([saved.group, saved.favorite], ['Old', true]);
-  assert.deepEqual(d.closed, []);
+  assert.deepEqual(d.closed, [7]);
 });
 
 test('unassigned section key does nothing', async () => {

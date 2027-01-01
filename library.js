@@ -1,5 +1,5 @@
 import { createStore } from './lib/store.js';
-import { filterItems, sectionsFor, groupNames, cleanGroup, parseImport, youtubeId } from './lib/items.js';
+import { filterItems, sectionsFor, FIELDS, groupNames, cleanGroup, parseImport, youtubeId } from './lib/items.js';
 import { el } from './lib/dom.js';
 import { showKeys, SLOTS, targetName } from './lib/keys.js';
 
@@ -55,6 +55,16 @@ function options(select, first, groups, value) {
   select.value = value;
 }
 
+// Masonry: the grid has 1px rows, and each card spans its own height plus the gap.
+// Cards are never moved in the page, so a playing video is not restarted.
+const GAP = 12;
+// Spans change on the next frame, which avoids the browser's resize-loop warning.
+const fit = new ResizeObserver(entries => requestAnimationFrame(() => {
+  for (const { target } of entries) {
+    if (target.offsetHeight) target.style.gridRowEnd = `span ${target.offsetHeight + GAP}`;
+  }
+}));
+
 function card(item) {
   const star = el('button', { title: 'Favorite' });
   const select = el('select', { ariaLabel: 'Group' });
@@ -77,21 +87,107 @@ function card(item) {
       await store.update(current.url, { group: name });
     };
   };
+  fit.observe(node);
   return { node, sync };
 }
 
-function heading(section) {
-  const title = el('h2');
-  const tools = section.kind === 'group' && [
+const stored = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+const collapsed = new Set(stored('collapsed', []));
+// The old two-way dropdown saved "view"; carry its choice over.
+let groupBy = stored('groupBy', [localStorage.getItem('view') || 'site']).filter(f => f in FIELDS).slice(0, 2);
+
+function renderGroupBy() {
+  $('#fields').replaceChildren(...Object.entries(FIELDS).map(([field, label]) => {
+    const level = groupBy.indexOf(field);
+    const box = el('input', { type: 'checkbox', checked: level >= 0, disabled: level < 0 && groupBy.length >= 2 });
+    box.onchange = () => {
+      groupBy = box.checked ? [...groupBy, field] : groupBy.filter(f => f !== field);
+      localStorage.setItem('groupBy', JSON.stringify(groupBy));
+      renderGroupBy();
+      render();
+    };
+    return el('label', {}, box, ` ${label}`, level >= 0 && el('small', { textContent: level ? ' (2nd)' : ' (1st)' }));
+  }));
+}
+
+// Boards size themselves unless given a width in pixels. One card plus padding is the smallest.
+const sizes = stored('sizes', {});
+const MIN_WIDTH = 336;
+const STEP = 312; // one more card across
+let fullId = null;
+
+function resize(id, width) {
+  if (width) sizes[id] = Math.max(MIN_WIDTH, Math.round(width));
+  else delete sizes[id];
+  localStorage.setItem('sizes', JSON.stringify(sizes));
+  render();
+}
+
+// Drag a board's right edge; double-click it to go back to automatic.
+function dragHandle(id, node) {
+  const handle = el('div', { className: 'resize', title: 'Drag to resize. Double-click for automatic.' });
+  handle.onpointerdown = down => {
+    if (down.button) return;
+    down.preventDefault();
+    handle.setPointerCapture(down.pointerId); // keeps the drag going over videos
+    const from = node.offsetWidth;
+    let width;
+    handle.onpointermove = move => {
+      width = Math.max(MIN_WIDTH, from + move.clientX - down.clientX);
+      node.style.flex = `0 0 ${width}px`;
+    };
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = handle.onlostpointercapture = null;
+      if (width) resize(id, width);
+    };
+  };
+  handle.ondblclick = () => resize(id, 0);
+  return handle;
+}
+
+function toggleFull(id) {
+  fullId = fullId === id ? null : id;
+  if (fullId) collapsed.delete(id);
+  render();
+}
+
+function toggleSection(id) {
+  if (fullId === id) fullId = null;
+  if (!collapsed.delete(id)) {
+    collapsed.add(id);
+    // do not leave hidden audio playing
+    if (sections.get(id)?.body.querySelector('iframe')) closePlayer();
+  }
+  localStorage.setItem('collapsed', JSON.stringify([...collapsed]));
+  render();
+}
+
+function makeSection(id, data) {
+  const toggle = el('button', { className: 'toggle' });
+  const tools = data.kind === 'group' ? [
     el('button', { textContent: 'Rename', onclick: async () => {
-      const name = askGroup(section.title);
-      if (name && name !== section.title) await store.renameGroup(section.title, name);
+      const name = askGroup(data.title);
+      if (name && name !== data.title) await store.renameGroup(data.title, name);
     } }),
     el('button', { textContent: 'Delete group', onclick: async () => {
-      if (confirm(`Delete the group "${section.title}"? Its links are kept.`)) await store.removeGroup(section.title);
+      if (confirm(`Delete the group "${data.title}"? Its links are kept.`)) await store.removeGroup(data.title);
     } }),
+  ] : [];
+  const body = el('div', { className: data.children ? 'nested' : 'cards' });
+  const size = [
+    el('button', { textContent: '−', title: 'Narrower', onclick: () => resize(id, node.offsetWidth - STEP) }),
+    el('button', { textContent: '+', title: 'Wider', onclick: () => resize(id, node.offsetWidth + STEP) }),
+    el('button', { textContent: 'Auto', title: 'Size automatically', className: 'auto', onclick: () => resize(id, 0) }),
   ];
-  return { title, row: el('div', { className: 'heading' }, title, ...(tools || [])) };
+  size.forEach(b => b.classList.add('size'));
+  const full = el('button', { textContent: '⛶', title: 'Fullscreen (point at a board and press F; Esc to leave)', onclick: () => toggleFull(id) });
+  const node = el('section', {}, el('div', { className: 'heading' }, el('h2', {}, toggle), ...tools, ...size, full), body);
+  node.dataset.id = id;
+  node.append(dragHandle(id, node));
+  toggle.onclick = () => toggleSection(id);
+  return { node, toggle, body };
 }
 
 function renderSlots(slots, groups) {
@@ -114,8 +210,11 @@ function renderSlots(slots, groups) {
   }
 }
 
-const cards = new Map(); // section + url -> { key, node, sync }
-const sections = new Map(); // section -> { node, title, grid }
+// Neighbouring cards get different accent colours.
+const COLORS = ['#5865f2', '#23a55a', '#f0b232', '#eb459e', '#00a8fc', '#f23f43', '#9b59b6'];
+
+const cards = new Map(); // section path + url -> { key, node, sync }
+const sections = new Map(); // section path -> { node, toggle, body }
 const empty = el('p');
 
 // Order is set with CSS: moving an iframe in the page would reload it.
@@ -127,23 +226,65 @@ async function render() {
   const shown = new Set(filterItems(all, query).map(i => i.url));
   const liveCards = new Set();
   const liveSections = new Set();
+  let color = 0;
+  const chips = []; // the bar above the columns, in the same order
 
-  sectionsFor(all, $('#view').value).forEach((data, position) => {
-    const id = `${data.kind}:${data.title}`;
+  const idOf = (path, data) => `${path}/${data.kind}:${data.title}`;
+  // How many matching links a board is showing; collapsed parts do not count.
+  const visible = (data, path) => {
+    const id = idOf(path, data);
+    if (!query && collapsed.has(id)) return 0;
+    if (data.children) return data.children.reduce((sum, child) => sum + visible(child, id), 0);
+    return data.items.filter(i => shown.has(i.url)).length;
+  };
+  let freed = false; // something is collapsed, so resized boards may stretch into its space
+
+  const draw = (list, parent, path, outer) => list.forEach((data, position) => {
+    const id = idOf(path, data);
     liveSections.add(id);
     let section = sections.get(id);
     if (!section) {
-      const { title, row } = heading(data);
-      const grid = el('div', { className: 'cards' });
-      section = { node: el('section', {}, row, grid), title, grid };
+      section = makeSection(id, data);
       sections.set(id, section);
-      $('#groups').append(section.node);
+      parent.append(section.node);
     }
     const count = data.items.filter(i => shown.has(i.url)).length;
-    section.title.textContent = `${data.title} (${count})`;
+    const open = !!query || !collapsed.has(id); // searching opens everything
+    section.toggle.textContent = `${open ? '▾' : '▸'} ${data.title} (${count})`;
+    section.toggle.ariaExpanded = String(open);
+    section.body.hidden = !open;
     section.node.hidden = count === 0;
     section.node.style.order = position;
+    // A kept section can gain or lose sub-sections when Group by changes.
+    section.body.className = data.children ? 'nested' : 'cards';
+    section.node.classList.toggle('collapsed', !open);
+    section.node.classList.toggle('full', id === fullId);
+    const width = open && sizes[id];
+    section.node.classList.toggle('sized', !!width);
+    // Free space is shared by how many links each board is showing.
+    const grow = visible(data, path);
+    const strips = open && !!data.children && !grow; // every sub-board is collapsed
+    section.node.classList.toggle('strips', strips);
+    section.node.style.flex = !open || strips ? '0 0 auto'
+      : width ? `${freed ? grow : 0} 0 ${width}px`
+      : `${grow} 0 ${data.children ? 'auto' : `${MIN_WIDTH}px`}`;
+    // Sub-sections keep their parent's tint, so they read as part of it.
+    const tint = outer ?? COLORS[position % COLORS.length];
+    section.node.style.setProperty('--tint', tint);
+    if (count) {
+      const chip = el('button', {
+        textContent: `${open ? '▾' : '▸'} ${outer ? '› ' : ''}${data.title} (${count})`,
+        ariaExpanded: String(open),
+        onclick: () => toggleSection(id),
+      });
+      chip.style.setProperty('--tint', tint);
+      chips.push(chip);
+    }
 
+    if (data.children) {
+      draw(data.children, section.body, id, tint);
+      return;
+    }
     data.items.forEach((item, index) => {
       const cardId = `${id}\n${item.url}`;
       liveCards.add(cardId);
@@ -154,13 +295,20 @@ async function render() {
         entry?.node.remove();
         entry = { key, ...card(item) };
         cards.set(cardId, entry);
-        section.grid.append(entry.node);
+        section.body.append(entry.node);
       }
       entry.sync(item, groups);
       entry.node.hidden = !shown.has(item.url);
       entry.node.style.order = index;
+      if (open && shown.has(item.url)) entry.node.style.borderLeftColor = COLORS[color++ % COLORS.length];
     });
   });
+  const tree = sectionsFor(all, groupBy);
+  const anyCollapsed = (list, path) => list.some(d => collapsed.has(idOf(path, d)) || (d.children && anyCollapsed(d.children, idOf(path, d))));
+  freed = !query && anyCollapsed(tree, '');
+  draw(tree, $('#groups'), '');
+  if (!liveSections.has(fullId)) fullId = null;
+  $('#hud').replaceChildren(...chips);
 
   for (const [id, entry] of cards) if (!liveCards.has(id)) { entry.node.remove(); cards.delete(id); }
   for (const [id, section] of sections) if (!liveSections.has(id)) { section.node.remove(); sections.delete(id); }
@@ -171,8 +319,16 @@ async function render() {
   await showKeys($('#keys'), slots);
 }
 
-$('#view').value = localStorage.getItem('view') || 'site';
-$('#view').addEventListener('change', () => { localStorage.setItem('view', $('#view').value); render(); });
+renderGroupBy();
+addEventListener('keydown', event => {
+  if (event.ctrlKey || event.altKey || event.metaKey || event.target.closest('input, select, textarea')) return;
+  if (event.key === 'Escape' && fullId) toggleFull(fullId);
+  if (event.key.toLowerCase() === 'f' && !event.repeat) {
+    // The innermost board under the pointer; F again leaves fullscreen.
+    const id = fullId ?? [...document.querySelectorAll('section:hover')].pop()?.dataset.id;
+    if (id) toggleFull(id);
+  }
+});
 $('#search').addEventListener('input', render);
 $('#export').addEventListener('click', async () => {
   const blob = new Blob([JSON.stringify(await store.list(), null, 2)], { type: 'application/json' });

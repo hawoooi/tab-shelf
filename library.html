@@ -6,7 +6,7 @@
   <header>
     <h1>Tab Shelf</h1>
     <input id="search" type="search" placeholder="Search saved">
-    <select id="view" aria-label="Arrange"><option value="site">By website</option><option value="group">By group</option></select>
+    <details class="groupby"><summary>Group by</summary><div id="fields"></div></details>
     <button id="export">Export</button>
     <button id="import">Import</button>
     <input id="file" type="file" accept=".json,application/json" hidden>
@@ -14,5 +14,6 @@
   <div id="keys" class="keys"></div>
   <details id="slotbox"><summary>Section keys</summary><p>Pick where each key saves, then use Change keys to give it a shortcut.</p><div id="slots"></div></details>
   <p id="status" role="status"></p>
+  <nav id="hud" aria-label="Collapse sections"></nav>
   <main id="groups"></main>
   <script type="module" src="library.js"></script>
