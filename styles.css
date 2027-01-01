@@ -43,5 +43,7 @@ article p { margin: 0; }
 kbd { padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; font: 12px ui-monospace, monospace; }
 .actions, .heading { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .actions select { max-width: 160px; }
+.heading { gap: 4px; }
+.heading > button { padding: 1px 4px; font-size: 12px; }
 .slot { display: block; margin: 6px 0; }
 #slotbox { margin-top: 8px; }
